@@ -1,0 +1,16 @@
+fastapi
+uvicorn[standard]
+python-jose[cryptography]
+passlib[bcrypt]
+python-multipart
+motor
+pymongo
+pydantic
+pydantic-settings
+httpx
+numpy
+scikit-learn
+xgboost
+joblib
+python-dotenv
+email-validator

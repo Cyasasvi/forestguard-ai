@@ -1,0 +1,16 @@
+# ForestGuard AI Backend — Render configuration
+
+services:
+  - type: web
+    name: forestguard-ai-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://forestguard-ai.vercel.app
+      - key: PYTHON_VERSION
+        value: "3.11"

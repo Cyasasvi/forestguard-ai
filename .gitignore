@@ -1,0 +1,36 @@
+# ForestGuard AI — .gitignore
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
+*.egg
+
+# Node
+node_modules/
+dist/
+.cache/
+
+# Environment
+.env
+.env.local
+.env.production
+
+# ML data/models (large files)
+ml/data/samples.csv
+ml/figures/
+backend/models/*.joblib
+backend/models/metrics.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
