@@ -116,7 +116,7 @@ export default function Dashboard() {
           </div>
 
           {/* Carbon & Oxygen Section */}
-          <CarbonOxygen />
+          <CarbonOxygen healthData={healthData} selectedPos={selectedPos} />
         </div>
 
         {/* ── Right Column: Results ── */}

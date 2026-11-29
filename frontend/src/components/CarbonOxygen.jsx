@@ -1,10 +1,10 @@
-import React, { useState, useCallback } from 'react'
-import { fetchTreeAnalysis, fetchOxygenForecast } from '../api/client'
+import React, { useState, useCallback, useEffect } from 'react'
+import { fetchTreeAnalysis, fetchOxygenForecast, fetchCanopyHeight } from '../api/client'
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, ReferenceLine, Legend,
 } from 'recharts'
-import { TreePine, Wind, AlertTriangle, Info } from 'lucide-react'
+import { TreePine, Wind, AlertTriangle, Info, Satellite } from 'lucide-react'
 
 const DEFAULTS = {
   height_m: 15, dbh_cm: '',
@@ -12,8 +12,14 @@ const DEFAULTS = {
   population: 100000, pop_growth: 0.012, loss_rate: 0.02, years: 20,
 }
 
-export default function CarbonOxygen() {
+export default function CarbonOxygen({ healthData, selectedPos }) {
   const [vals, setVals] = useState(DEFAULTS)
+  const [lossRateFromNdvi, setLossRateFromNdvi] = useState(false)
+
+  // Satellite canopy height state
+  const [heightLoading, setHeightLoading] = useState(false)
+  const [heightSource, setHeightSource]   = useState('')
+  const [heightError, setHeightError]     = useState('')
 
   // Tree analysis
   const [tree, setTree]       = useState(null)
@@ -25,7 +31,40 @@ export default function CarbonOxygen() {
   const [fcLoading, setFL]        = useState(false)
   const [fcError, setFE]          = useState('')
 
-  const set = (k) => (e) => setVals(v => ({ ...v, [k]: e.target.value }))
+  // Pre-fill loss_rate when forest-health analysis completes for the selected point
+  useEffect(() => {
+    if (healthData && typeof healthData.annual_loss_rate === 'number') {
+      setVals(v => ({ ...v, loss_rate: healthData.annual_loss_rate }))
+      setLossRateFromNdvi(true)
+    }
+  }, [healthData])
+
+  // Clear satellite height source badge when map selection changes
+  useEffect(() => {
+    setHeightSource('')
+    setHeightError('')
+  }, [selectedPos])
+
+  const set = (k) => (e) => {
+    if (k === 'loss_rate') setLossRateFromNdvi(false)
+    setVals(v => ({ ...v, [k]: e.target.value }))
+  }
+
+  const handleSatelliteHeight = useCallback(async () => {
+    if (!selectedPos) return
+    setHeightError('')
+    setHeightLoading(true)
+    try {
+      const { data } = await fetchCanopyHeight(selectedPos.lat, selectedPos.lng)
+      setVals(v => ({ ...v, height_m: data.height_m, pop_height: data.height_m }))
+      setHeightSource(data.source)
+    } catch (err) {
+      const msg = err.response?.data?.detail || err.message || 'API unreachable'
+      setHeightError(typeof msg === 'string' ? msg : JSON.stringify(msg))
+    } finally {
+      setHeightLoading(false)
+    }
+  }, [selectedPos])
 
   const submitTree = useCallback(async (e) => {
     e.preventDefault()
@@ -61,10 +100,13 @@ export default function CarbonOxygen() {
     } finally { setFL(false) }
   }, [vals])
 
-  const field = (key, label, unit, props = {}) => (
+  const field = (key, label, unit, props = {}, badge = null) => (
     <div key={key}>
-      <label className="block text-xs text-forest-400 mb-1">
-        {label} {unit && <span className="text-forest-600">({unit})</span>}
+      <label className="flex items-center justify-between text-xs text-forest-400 mb-1">
+        <span>
+          {label} {unit && <span className="text-forest-600">({unit})</span>}
+        </span>
+        {badge && <span className="text-[11px] text-forest-300 bg-forest-800/80 px-1.5 py-0.5 rounded">{badge}</span>}
       </label>
       <input
         type="number" step="any" value={vals[key]} onChange={set(key)}
@@ -97,6 +139,23 @@ export default function CarbonOxygen() {
           <h2 className="font-display text-forest-200 font-semibold">Tree Carbon & Oxygen</h2>
         </div>
         <form onSubmit={submitTree} className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={handleSatelliteHeight}
+              disabled={!selectedPos || heightLoading}
+              className="inline-flex items-center gap-1.5 text-xs bg-earth-700/70 hover:bg-earth-600/80 disabled:opacity-40 text-earth-100 px-3 py-1.5 rounded-lg border border-earth-600/60 transition-colors"
+            >
+              <Satellite size={14} />
+              {heightLoading ? 'Fetching canopy height…' : 'Use satellite height for selected point'}
+            </button>
+            {heightSource && (
+              <span className="text-xs text-forest-400">
+                Source: {heightSource === 'GEE' ? 'Google Earth Engine (ETH Canopy Height 2020)' : 'synthetic'}
+              </span>
+            )}
+          </div>
+          {heightError && <ErrorBox msg={heightError} />}
           <div className="grid grid-cols-2 gap-3">
             {field('height_m', 'Tree Height', 'm', { min: 0.1, max: 120, required: true })}
             {field('dbh_cm', 'DBH (optional)', 'cm', { min: 0 })}
@@ -139,7 +198,7 @@ export default function CarbonOxygen() {
             {field('pop_height', 'Avg Tree Height', 'm', { min: 0.1, max: 120, required: true })}
             {field('population', 'Population', '', { min: 1, required: true })}
             {field('pop_growth', 'Pop Growth Rate', '/yr', { min: 0, max: 0.2, step: 0.001 })}
-            {field('loss_rate', 'Forest Loss Rate', '/yr', { min: 0, max: 1, step: 0.001 })}
+            {field('loss_rate', 'Forest Loss Rate', '/yr', { min: 0, max: 1, step: 0.001 }, lossRateFromNdvi ? 'from NDVI trend' : null)}
           </div>
           <div className="grid grid-cols-2 gap-3">
             {field('years', 'Forecast Years', '', { min: 1, max: 100 })}

@@ -14,7 +14,7 @@ from .auth import (
 )
 from .config import settings
 from .database import get_db
-from .gee_client import get_ndvi_series
+from .gee_client import get_ndvi_series, get_canopy_height
 from .ml_models import (
     predict_fire_risk, risk_level, forest_status, RECOMMENDATIONS,
 )
@@ -22,6 +22,7 @@ from .carbon import tree_metrics, forecast as carbon_forecast
 from .models import (
     RegisterRequest, LoginRequest, TokenResponse,
     ForestHealthRequest, ForestHealthResponse, NDVIPoint,
+    CanopyHeightRequest, CanopyHeightResponse,
     FireRiskRequest, FireRiskResponse,
     TreeAnalysisRequest, TreeAnalysisResponse,
     OxygenForecastRequest, OxygenForecastResponse, ForecastYearPoint,
@@ -95,19 +96,27 @@ async def forest_health(
     status_str    = forest_status(latest_ndvi)
     alert         = ndvi_change < -0.10 or latest_ndvi < 0.30
 
+    n_years = max(1, ndvi_series[-1]["year"] - ndvi_series[0]["year"])
+    if latest_ndvi >= baseline_ndvi or baseline_ndvi <= 0:
+        annual_loss_rate = 0.0
+    else:
+        compound_rate = 1.0 - (latest_ndvi / baseline_ndvi) ** (1.0 / n_years)
+        annual_loss_rate = round(max(0.0, min(0.15, compound_rate)), 4)
+
     # Persist record
     record = {
-        "_id":         str(uuid.uuid4()),
-        "user_id":     current_user["user_id"],
-        "lat":         body.lat,
-        "lon":         body.lon,
-        "ndvi_series": ndvi_series,
-        "latest_ndvi": latest_ndvi,
-        "status":      status_str,
-        "ndvi_change": ndvi_change,
-        "alert":       alert,
-        "source":      source,
-        "timestamp":   datetime.utcnow().isoformat(),
+        "_id":              str(uuid.uuid4()),
+        "user_id":          current_user["user_id"],
+        "lat":              body.lat,
+        "lon":              body.lon,
+        "ndvi_series":      ndvi_series,
+        "latest_ndvi":      latest_ndvi,
+        "status":           status_str,
+        "ndvi_change":      ndvi_change,
+        "annual_loss_rate": annual_loss_rate,
+        "alert":            alert,
+        "source":           source,
+        "timestamp":        datetime.utcnow().isoformat(),
         "location": {
             "type":        "Point",
             "coordinates": [body.lon, body.lat],
@@ -122,9 +131,26 @@ async def forest_health(
         latest_ndvi=latest_ndvi,
         status=status_str,
         ndvi_change_2018=ndvi_change,
+        annual_loss_rate=annual_loss_rate,
         deforestation_alert=alert,
         source=source,
     )
+
+
+# ── Canopy Height ─────────────────────────────────────────────────────────────
+@router.post("/canopy-height", response_model=CanopyHeightResponse)
+async def canopy_height(
+    body: CanopyHeightRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    height_m, source = get_canopy_height(
+        lat=body.lat,
+        lon=body.lon,
+        gee_project=settings.GEE_PROJECT,
+        service_account=settings.GEE_SERVICE_ACCOUNT,
+        key_file=settings.GEE_KEY_FILE,
+    )
+    return CanopyHeightResponse(height_m=height_m, source=source)
 
 
 # ── Fire Risk ─────────────────────────────────────────────────────────────────

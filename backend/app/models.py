@@ -41,8 +41,19 @@ class ForestHealthResponse(BaseModel):
     latest_ndvi:        float
     status:             str          # Healthy | Moderate | Stressed
     ndvi_change_2018:   float
+    annual_loss_rate:   float        # Compound yearly loss rate [0, 0.15]
     deforestation_alert: bool
     source:             str          # "GEE" | "synthetic"
+
+
+class CanopyHeightRequest(BaseModel):
+    lat: float = Field(..., ge=-90,  le=90)
+    lon: float = Field(..., ge=-180, le=180)
+
+
+class CanopyHeightResponse(BaseModel):
+    height_m: float
+    source:   str                    # "GEE" | "synthetic"
 
 
 # ── Fire Risk ─────────────────────────────────────────────────────────────────

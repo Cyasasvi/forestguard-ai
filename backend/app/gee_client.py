@@ -118,3 +118,58 @@ def get_ndvi_series(
 
     series = [{"year": y, "ndvi": _synthetic_ndvi(lat, lon, y)} for y in years]
     return series, "synthetic"
+
+
+# ── Canopy Height (ETH Global Canopy Height 2020) ─────────────────────────────
+def _get_canopy_height_gee(lat: float, lon: float) -> Optional[float]:
+    """
+    Query ETH Global Canopy Height 2020 (users/nlang/ETH_GlobalCanopyHeight_2020_10m_v1)
+    averaged over a 500 m buffer around (lat, lon).
+    """
+    import ee  # type: ignore
+
+    point  = ee.Geometry.Point([lon, lat])
+    region = point.buffer(500)
+    img    = ee.Image("users/nlang/ETH_GlobalCanopyHeight_2020_10m_v1").select(0).rename("height")
+
+    mean_h = (
+        img.reduceRegion(
+            reducer=ee.Reducer.mean(),
+            geometry=region,
+            scale=10,
+            maxPixels=1e8,
+        )
+        .get("height")
+        .getInfo()
+    )
+    if mean_h is None:
+        return None
+    return round(max(1.0, float(mean_h)), 2)
+
+
+def _synthetic_canopy_height(lat: float, lon: float) -> float:
+    """Deterministic realistic synthetic canopy height (m) for fallback."""
+    seed_val = abs(hash((round(lat, 2), round(lon, 2)))) % 10000
+    height   = 8.0 + (seed_val / 10000) * 20.0   # 8.0–28.0 m
+    return round(height, 2)
+
+
+def get_canopy_height(
+    lat: float,
+    lon: float,
+    gee_project: Optional[str] = None,
+    service_account: Optional[str] = None,
+    key_file: Optional[str] = None,
+) -> tuple[float, str]:
+    """
+    Returns (height_m, source) where source is "GEE" or "synthetic".
+    """
+    if gee_project and _try_init_gee(gee_project, service_account, key_file):
+        try:
+            height_m = _get_canopy_height_gee(lat, lon)
+            if height_m is not None:
+                return height_m, "GEE"
+        except Exception as exc:
+            log.warning(f"GEE canopy height query failed: {exc} – falling back to synthetic")
+
+    return _synthetic_canopy_height(lat, lon), "synthetic"
