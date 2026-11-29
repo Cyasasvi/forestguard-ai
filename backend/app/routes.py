@@ -18,10 +18,13 @@ from .gee_client import get_ndvi_series
 from .ml_models import (
     predict_fire_risk, risk_level, forest_status, RECOMMENDATIONS,
 )
+from .carbon import tree_metrics, forecast as carbon_forecast
 from .models import (
     RegisterRequest, LoginRequest, TokenResponse,
     ForestHealthRequest, ForestHealthResponse, NDVIPoint,
     FireRiskRequest, FireRiskResponse,
+    TreeAnalysisRequest, TreeAnalysisResponse,
+    OxygenForecastRequest, OxygenForecastResponse, ForecastYearPoint,
 )
 
 log    = logging.getLogger("forestguard.routes")
@@ -165,6 +168,37 @@ async def fire_risk(
         level=level,
         recommendations=recs,
         model_used=model_used,
+    )
+
+
+# ── Tree Analysis (Carbon & Oxygen) ───────────────────────────────────────────
+@router.post("/tree-analysis", response_model=TreeAnalysisResponse)
+async def tree_analysis(
+    body: TreeAnalysisRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    result = tree_metrics(body.height_m, body.dbh_cm)
+    return TreeAnalysisResponse(**result)
+
+
+@router.post("/oxygen-forecast", response_model=OxygenForecastResponse)
+async def oxygen_forecast(
+    body: OxygenForecastRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    result = carbon_forecast(
+        area_ha=body.area_ha,
+        trees_per_ha=body.trees_per_ha,
+        height_m=body.height_m,
+        population=body.population,
+        pop_growth=body.pop_growth,
+        loss_rate=body.loss_rate,
+        years=body.years,
+    )
+    return OxygenForecastResponse(
+        series=[ForecastYearPoint(**p) for p in result["series"]],
+        deficit_year=result["deficit_year"],
+        note=result["note"],
     )
 
 

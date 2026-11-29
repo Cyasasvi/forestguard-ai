@@ -5,6 +5,7 @@ import ForestMap from '../components/ForestMap'
 import NDVIChart from '../components/NDVIChart'
 import WeatherForm from '../components/WeatherForm'
 import StatusBadge from '../components/StatusBadge'
+import CarbonOxygen from '../components/CarbonOxygen'
 import { TreePine, LogOut, Flame, Leaf, AlertTriangle, Info } from 'lucide-react'
 
 export default function Dashboard() {
@@ -81,7 +82,7 @@ export default function Dashboard() {
       </nav>
 
       <div className="flex-1 p-4 md:p-6 max-w-7xl mx-auto w-full grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* ── Left Column: Map + Weather ── */}
+        {/* ── Left Column: Map + Weather + Carbon & Oxygen ── */}
         <div className="xl:col-span-2 space-y-5">
           {/* Map */}
           <div className="bg-forest-900/60 border border-forest-800 rounded-2xl overflow-hidden">
@@ -113,6 +114,9 @@ export default function Dashboard() {
             />
             {riskError && <ErrorBox msg={riskError} />}
           </div>
+
+          {/* Carbon & Oxygen Section */}
+          <CarbonOxygen />
         </div>
 
         {/* ── Right Column: Results ── */}

@@ -27,6 +27,13 @@ export const fetchForestHealth = (lat, lon) =>
 export const fetchFireRisk = (payload) =>
   client.post('/fire-risk', payload)
 
+// ── Carbon & Oxygen ──────────────────────────────────────────────────────────
+export const fetchTreeAnalysis = (height_m, dbh_cm = null) =>
+  client.post('/tree-analysis', { height_m, ...(dbh_cm != null ? { dbh_cm } : {}) })
+
+export const fetchOxygenForecast = (payload) =>
+  client.post('/oxygen-forecast', payload)
+
 // ── History ───────────────────────────────────────────────────────────────────
 export const fetchHistory = () =>
   client.get('/history')
